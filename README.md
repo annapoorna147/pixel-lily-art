@@ -23,3 +23,7 @@ A 3D lily bouquet built step by step, from a single petal to a full bouquet.
 4. Stem and leaves (next)
 5. Three lilies tied into a bouquet
 6. Colours, lighting and rotating animation
+
+## Preview
+
+![bouquet](docs/bouquet.gif)
