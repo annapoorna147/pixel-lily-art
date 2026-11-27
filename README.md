@@ -27,3 +27,5 @@ A 3D lily bouquet built step by step, from a single petal to a full bouquet.
 ## Preview
 
 ![bouquet](docs/bouquet.gif)
+
+See [docs/petal-maths.md](docs/petal-maths.md) for the full maths.
