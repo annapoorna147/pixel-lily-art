@@ -1,37 +1,705 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#08060c">
-    <title>Pixel Lily | A Flower Made of Code</title>
-    <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pixel Lily — Living Flowers</title>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+}
+
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+</style>
 </head>
+
 <body>
+<canvas id="gl"></canvas>
 
-    <main class="container">
-        <p class="eyebrow">✦ DIGITAL BOTANICAL ART ✦</p>
+<script>
+const canvas = document.getElementById("gl");
+const gl = canvas.getContext("webgl", {
+  antialias: true,
+  alpha: false
+});
 
-        <h1>Pixel <span>Lily.</span></h1>
+if (!gl) {
+  document.body.innerHTML =
+    "<p style='color:white'>WebGL is not supported.</p>";
+  throw new Error("WebGL unavailable");
+}
 
-        <p class="subtitle">
-            Who needs flowers when you can code them?
-        </p>
+const TAU = Math.PI * 2;
 
-        <div class="flower-stage">
-            <canvas id="flowerCanvas" width="600" height="650"></canvas>
-        </div>
+let seed = 20261127;
 
-        <div class="controls">
-            <button id="bloomBtn">🌸 Bloom Flower</button>
-            <button id="resetBtn">↻ Reset</button>
-        </div>
+function random() {
+  seed = (seed * 1664525 + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
 
-        <p class="footer">
-            Crafted with pixels, patience & JavaScript.
-        </p>
-    </main>
+function rnd(a, b) {
+  return a + random() * (b - a);
+}
 
-    <script src="script.js"></script>
+function clamp(x, a = 0, b = 1) {
+  return Math.max(a, Math.min(b, x));
+}
+
+function smooth(a, b, x) {
+  x = clamp((x - a) / (b - a));
+  return x * x * (3 - 2 * x);
+}
+
+function normalize(v) {
+  const l = Math.hypot(...v) || 1;
+  return v.map(x => x / l);
+}
+
+function cross(a, b) {
+  return [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0]
+  ];
+}
+
+function mix(a, b, t) {
+  return a.map((x, i) => x + (b[i] - x) * t);
+}
+
+const points = [];
+const hairs = [];
+
+function addPoint(p, color, moving = false, phase = random()) {
+  points.push(
+    p[0], p[1], p[2],
+    color[0], color[1], color[2],
+    phase,
+    moving ? 1 : 0
+  );
+}
+
+function addHair(p, color, d) {
+  hairs.push(
+    p[0], p[1], p[2],
+    color[0], color[1], color[2],
+    d[0], d[1], d[2]
+  );
+}
+
+// --------------------------------------------------
+// LILY PETALS
+// --------------------------------------------------
+
+function createPetal(center, angle, length, width, phase) {
+
+  const ca = Math.cos(angle);
+  const sa = Math.sin(angle);
+
+  const count = 2800;
+
+  for (let i = 0; i < count; i++) {
+
+    const u = Math.sqrt(random());
+    const v = rnd(-1, 1);
+
+    const petalWidth =
+      width * Math.pow(Math.sin(Math.PI * u), 0.75);
+
+    const sideways = v * petalWidth;
+
+    // Natural curved petal
+    const curve =
+      Math.sin(u * Math.PI) * 0.16 +
+      u * u * 0.12;
+
+    const curl =
+      Math.pow(Math.abs(v), 2) * 0.07;
+
+    const radial = length * u;
+
+    const x =
+      center[0] +
+      ca * radial -
+      sa * sideways;
+
+    const y =
+      center[1] +
+      length * u * 0.48 +
+      curve -
+      curl;
+
+    const z =
+      center[2] +
+      sa * radial +
+      ca * sideways;
+
+    let color = mix(
+      [0.76, 0.025, 0.19],
+      [1.0, 0.46, 0.63],
+      smooth(0.0, 0.85, Math.abs(v))
+    );
+
+    // White petal tips
+    color = mix(
+      color,
+      [1.0, 0.89, 0.94],
+      smooth(0.82, 1.0, u) * 0.8
+    );
+
+    // Dark pink centre
+    color = mix(
+      color,
+      [0.48, 0.008, 0.09],
+      smooth(0.0, 0.25, u) * 0.45
+    );
+
+    // Natural pollen-like spots
+    if (random() < 0.035 && u > 0.25) {
+      color = [0.48, 0.015, 0.11];
+    }
+
+    const brightness = rnd(0.75, 1.12);
+    color = color.map(c => Math.min(1, c * brightness));
+
+    // ONLY pink flower particles are marked moving
+    addPoint(
+      [x, y, z],
+      color,
+      true,
+      phase + u * 2 + v
+    );
+  }
+
+  // Fine petal edges
+  for (let i = 0; i < 90; i++) {
+
+    const u = random();
+    const side = random() < 0.5 ? -1 : 1;
+
+    const w = width * Math.pow(Math.sin(Math.PI * u), 0.75);
+
+    const p = [
+      center[0] + ca * length * u - sa * w * side,
+      center[1] + length * u * 0.48,
+      center[2] + sa * length * u + ca * w * side
+    ];
+
+    addPoint(p, [1, 0.72, 0.83], true, phase + u);
+  }
+}
+
+// --------------------------------------------------
+// LILY STAMENS
+// --------------------------------------------------
+
+function createStamens(center, phase) {
+
+  for (let i = 0; i < 6; i++) {
+
+    const angle = i * TAU / 6;
+    const length = rnd(0.25, 0.36);
+
+    const end = [
+      center[0] + Math.cos(angle) * 0.17,
+      center[1] + length,
+      center[2] + Math.sin(angle) * 0.17
+    ];
+
+    const base = center;
+
+    for (let j = 0; j < 280; j++) {
+
+      const t = random();
+
+      const p = [
+        base[0] + (end[0] - base[0]) * t,
+        base[1] + (end[1] - base[1]) * t,
+        base[2] + (end[2] - base[2]) * t
+      ];
+
+      addPoint(
+        p,
+        mix([0.77, 0.67, 0.16], [1, 0.86, 0.27], t),
+        true,
+        phase + t
+      );
+    }
+
+    // Anther
+    for (let j = 0; j < 120; j++) {
+
+      const a = random() * TAU;
+      const r = rnd(0.005, 0.025);
+
+      addPoint([
+        end[0] + Math.cos(a) * r,
+        end[1] + rnd(-0.025, 0.025),
+        end[2] + Math.sin(a) * r
+      ], [0.86, 0.43, 0.08], true, phase);
+    }
+  }
+}
+
+// --------------------------------------------------
+// COMPLETE LILY FLOWER
+// --------------------------------------------------
+
+function createLily(center, size, phase) {
+
+  // Six petals, alternating directions
+  for (let i = 0; i < 6; i++) {
+
+    const angle =
+      i * TAU / 6 + rnd(-0.08, 0.08);
+
+    const length = size * rnd(0.88, 1.08);
+    const width = size * rnd(0.16, 0.21);
+
+    createPetal(
+      center,
+      angle,
+      length,
+      width,
+      phase + i * 0.7
+    );
+  }
+
+  createStamens(center, phase);
+}
+
+// --------------------------------------------------
+// STATIC STEMS
+// --------------------------------------------------
+
+function createStem(a, b, c, radius = 0.012) {
+
+  for (let i = 0; i < 5000; i++) {
+
+    const t = random();
+    const m = 1 - t;
+
+    const x =
+      m * m * a[0] +
+      2 * m * t * b[0] +
+      t * t * c[0];
+
+    const y =
+      m * m * a[1] +
+      2 * m * t * b[1] +
+      t * t * c[1];
+
+    const z =
+      m * m * a[2] +
+      2 * m * t * b[2] +
+      t * t * c[2];
+
+    const angle = random() * TAU;
+    const r = rnd(-radius, radius);
+
+    addPoint([
+      x + Math.cos(angle) * r,
+      y,
+      z + Math.sin(angle) * r
+    ], [0.22, 0.43, 0.12], false);
+  }
+}
+
+// --------------------------------------------------
+// STATIC LEAVES
+// --------------------------------------------------
+
+function createLeaf(start, angle, length) {
+
+  const ca = Math.cos(angle);
+  const sa = Math.sin(angle);
+
+  for (let i = 0; i < 4500; i++) {
+
+    const u = random();
+    const v = rnd(-1, 1);
+
+    const w =
+      Math.sin(Math.PI * u) * length * 0.13;
+
+    const p = [
+      start[0] + ca * u * length - sa * v * w,
+      start[1] + u * length * 0.65,
+      start[2] + sa * u * length + ca * v * w
+    ];
+
+    const color = mix(
+      [0.06, 0.20, 0.055],
+      [0.35, 0.57, 0.19],
+      random()
+    );
+
+    addPoint(p, color, false);
+  }
+}
+
+// --------------------------------------------------
+// STATIC GREEN BUD
+// --------------------------------------------------
+
+function createBud(center, length) {
+
+  for (let i = 0; i < 6500; i++) {
+
+    const u = random();
+    const a = random() * TAU;
+
+    const radius =
+      0.11 * Math.sin(Math.PI * u);
+
+    const p = [
+      center[0] + Math.cos(a) * radius,
+      center[1] + u * length,
+      center[2] + Math.sin(a) * radius
+    ];
+
+    const color = mix(
+      [0.13, 0.29, 0.07],
+      [0.82, 0.76, 0.27],
+      u
+    );
+
+    addPoint(p, color, false);
+  }
+}
+
+// --------------------------------------------------
+// BUILD THE BOUQUET
+// --------------------------------------------------
+
+function buildScene() {
+
+  const root = [0, -2.0, 0];
+
+  const flowers = [
+    {
+      center: [-0.75, 0.75, 0],
+      size: 0.85,
+      phase: 0
+    },
+    {
+      center: [0.55, 0.35, 0.2],
+      size: 0.95,
+      phase: 2.1
+    },
+    {
+      center: [-0.45, -0.45, 0.1],
+      size: 0.92,
+      phase: 4.2
+    }
+  ];
+
+  // Static flower stems
+  for (const f of flowers) {
+    createStem(
+      f.center,
+      [f.center[0] * 0.4, -0.7, f.center[2]],
+      root
+    );
+  }
+
+  // Static leaves
+  createLeaf([-0.15, -0.8, 0], -0.8, 1.0);
+  createLeaf([0.1, -0.7, 0], 0.9, 1.05);
+  createLeaf([-0.25, -1.2, 0], -1.1, 0.85);
+  createLeaf([0.25, -1.0, 0], 0.4, 0.8);
+
+  // Static bud
+  createBud([0.85, 1.0, -0.1], 0.55);
+
+  // Three moving pink lilies
+  for (const f of flowers) {
+    createLily(f.center, f.size, f.phase);
+  }
+}
+
+buildScene();
+
+// --------------------------------------------------
+// WEBGL SHADERS
+// --------------------------------------------------
+
+const vertexShader = `
+attribute vec3 aPos;
+attribute vec3 aCol;
+attribute float aSeed;
+attribute float aMove;
+
+uniform float uTime;
+uniform float uFlowerOnly;
+uniform float uPointSize;
+uniform float uAspect;
+
+varying vec3 vColor;
+
+void main() {
+
+  vec3 p = aPos;
+
+  // The motion flag is 1 ONLY for pink lily particles.
+  float moving = aMove * uFlowerOnly;
+
+  // Gentle natural flower sway
+  float slow = sin(uTime * 0.8 + aSeed * 0.35);
+
+  // Small organic petal movement
+  float flutter = sin(uTime * 1.15 + aSeed * 2.0);
+
+  p.x += moving * (
+    0.012 * slow +
+    0.003 * flutter
+  );
+
+  p.y += moving * (
+    0.004 * cos(uTime * 0.9 + aSeed)
+  );
+
+  p.z += moving * (
+    0.009 * sin(uTime * 0.75 + aSeed * 0.5)
+  );
+
+  float depth = 4.5 - p.z;
+
+  gl_Position = vec4(
+    p.x / uAspect,
+    p.y,
+    -p.z * 0.12,
+    1.0
+  );
+
+  gl_PointSize = uPointSize;
+
+  vColor = aCol;
+}
+`;
+
+const fragmentShader = `
+precision mediump float;
+
+varying vec3 vColor;
+
+void main() {
+
+  vec2 uv = gl_PointCoord - 0.5;
+
+  float d = length(uv);
+
+  if (d > 0.5) discard;
+
+  float alpha = 1.0 - smoothstep(0.30, 0.5, d);
+
+  gl_FragColor = vec4(vColor, alpha);
+}
+`;
+
+// --------------------------------------------------
+// COMPILE SHADERS
+// --------------------------------------------------
+
+function compile(type, source) {
+
+  const shader = gl.createShader(type);
+
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    throw new Error(gl.getShaderInfoLog(shader));
+  }
+
+  return shader;
+}
+
+const program = gl.createProgram();
+
+gl.attachShader(
+  program,
+  compile(gl.VERTEX_SHADER, vertexShader)
+);
+
+gl.attachShader(
+  program,
+  compile(gl.FRAGMENT_SHADER, fragmentShader)
+);
+
+gl.linkProgram(program);
+
+if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+  throw new Error(gl.getProgramInfoLog(program));
+}
+
+gl.useProgram(program);
+
+// --------------------------------------------------
+// GPU BUFFERS
+// --------------------------------------------------
+
+const positionLocation =
+  gl.getAttribLocation(program, "aPos");
+
+const colorLocation =
+  gl.getAttribLocation(program, "aCol");
+
+const seedLocation =
+  gl.getAttribLocation(program, "aSeed");
+
+const moveLocation =
+  gl.getAttribLocation(program, "aMove");
+
+const timeLocation =
+  gl.getUniformLocation(program, "uTime");
+
+const flowerLocation =
+  gl.getUniformLocation(program, "uFlowerOnly");
+
+const sizeLocation =
+  gl.getUniformLocation(program, "uPointSize");
+
+const aspectLocation =
+  gl.getUniformLocation(program, "uAspect");
+
+const data = new Float32Array(points);
+
+const buffer = gl.createBuffer();
+
+gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+
+gl.bufferData(
+  gl.ARRAY_BUFFER,
+  data,
+  gl.STATIC_DRAW
+);
+
+const stride = 8 * Float32Array.BYTES_PER_ELEMENT;
+
+gl.enableVertexAttribArray(positionLocation);
+gl.vertexAttribPointer(
+  positionLocation, 3, gl.FLOAT, false, stride, 0
+);
+
+gl.enableVertexAttribArray(colorLocation);
+gl.vertexAttribPointer(
+  colorLocation, 3, gl.FLOAT, false, stride, 12
+);
+
+gl.enableVertexAttribArray(seedLocation);
+gl.vertexAttribPointer(
+  seedLocation, 1, gl.FLOAT, false, stride, 24
+);
+
+gl.enableVertexAttribArray(moveLocation);
+gl.vertexAttribPointer(
+  moveLocation, 1, gl.FLOAT, false, stride, 28
+);
+
+// --------------------------------------------------
+// RESPONSIVE CANVAS
+// --------------------------------------------------
+
+let width, height, dpr;
+
+function resize() {
+
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  width = window.innerWidth;
+  height = window.innerHeight;
+
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
+
+  gl.viewport(
+    0, 0,
+    canvas.width,
+    canvas.height
+  );
+
+  gl.uniform1f(
+    aspectLocation,
+    canvas.width / canvas.height
+  );
+
+  gl.uniform1f(
+    sizeLocation,
+    Math.max(1.5, Math.min(canvas.width, canvas.height) / 450)
+  );
+}
+
+window.addEventListener("resize", resize);
+resize();
+
+// --------------------------------------------------
+// ANIMATION
+// --------------------------------------------------
+
+let time = 0;
+let previous = performance.now();
+
+function animate(now) {
+
+  const delta = Math.min(
+    (now - previous) / 1000,
+    0.05
+  );
+
+  previous = now;
+  time += delta;
+
+  gl.clearColor(0, 0, 0, 1);
+
+  gl.clear(
+    gl.COLOR_BUFFER_BIT |
+    gl.DEPTH_BUFFER_BIT
+  );
+
+  gl.enable(gl.BLEND);
+
+  gl.blendFunc(
+    gl.SRC_ALPHA,
+    gl.ONE_MINUS_SRC_ALPHA
+  );
+
+  gl.uniform1f(timeLocation, time);
+
+  // Only pink lily petals and stamens move.
+  gl.uniform1f(flowerLocation, 1.0);
+
+  gl.drawArrays(
+    gl.POINTS,
+    0,
+    points.length / 8
+  );
+
+  requestAnimationFrame(animate);
+}
+
+gl.disable(gl.DEPTH_TEST);
+
+requestAnimationFrame(animate);
+
+</script>
 </body>
 </html>
