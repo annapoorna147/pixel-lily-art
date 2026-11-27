@@ -152,3 +152,31 @@ document.getElementById("resetBtn").addEventListener("click", () => {
 
 drawFlower();
 animate();
+
+// Ambient magical sparkles
+for (let i = 0; i < 35; i++) {
+  const sparkle = element("circle", {
+    cx: 80 + Math.random() * 540,
+    cy: 70 + Math.random() * 540,
+    r: 1 + Math.random() * 2,
+    class: "sparkle",
+    style: `animation-delay:${Math.random() * 4}s`
+  });
+}
+
+// Automatically falling petals
+function createAmbientPetal() {
+  const x = 70 + Math.random() * 560;
+  const y = 50 + Math.random() * 100;
+
+  const petal = element("path", {
+    d: `M ${x} ${y} q 15 -12 27 2 q -13 15 -27 -2`,
+    class: "ambient-petal"
+  });
+
+  petal.style.animationDelay = `${Math.random() * 2}s`;
+
+  petal.addEventListener("animationend", () => petal.remove());
+}
+
+setInterval(createAmbientPetal, 1800);

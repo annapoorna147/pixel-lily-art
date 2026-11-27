@@ -94,3 +94,85 @@ button:hover {
         padding: 25px 12px;
     }
 }
+
+/* Natural flower movement */
+.flower {
+  transform-box: fill-box;
+  transform-origin: 50% 85%;
+  animation: flowerSway 6s ease-in-out infinite;
+}
+
+.flower:nth-child(2) {
+  animation-delay: -2s;
+  animation-duration: 7s;
+}
+
+.flower:nth-child(3) {
+  animation-delay: -4s;
+  animation-duration: 5.5s;
+}
+
+/* Leaves moving in the breeze */
+.leaf {
+  transform-box: fill-box;
+  transform-origin: 0% 100%;
+  animation: leafSway 4s ease-in-out infinite alternate;
+}
+
+.leaf:nth-of-type(even) {
+  animation-delay: -2s;
+}
+
+/* Glowing particles */
+.sparkle {
+  fill: #ffd4e4;
+  filter: drop-shadow(0 0 7px #ff70a8);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sparkleFloat 3s ease-in-out infinite;
+}
+
+@keyframes flowerSway {
+  0%, 100% { transform: rotate(-1.5deg); }
+  50% { transform: rotate(2deg); }
+}
+
+@keyframes leafSway {
+  from { transform: rotate(-3deg); }
+  to { transform: rotate(4deg); }
+}
+
+@keyframes sparkleFloat {
+  0%, 100% {
+    opacity: .15;
+    transform: translateY(8px) scale(.6);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-15px) scale(1.3);
+  }
+}
+
+@keyframes driftingPetal {
+  0% {
+    transform: translate(0, -20px) rotate(0deg);
+    opacity: 0;
+  }
+  15% { opacity: 1; }
+  100% {
+    transform: translate(35px, 520px) rotate(280deg);
+    opacity: 0;
+  }
+}
+
+.ambient-petal {
+  fill: #f47ba5;
+  animation: driftingPetal 7s linear forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
