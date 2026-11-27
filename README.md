@@ -7,7 +7,7 @@ A 3D lily bouquet built step by step, from a single petal to a full bouquet.
 | Folder | What |
 |--------|------|
 | `python/` | matplotlib 3D version, one file per step in `python/steps/` |
-| `web/` | single-file browser version, open `index.html` (coming soon) |
+| `web/` | single-file browser version, open `index.html` |
 | `docs/` | notes on the petal maths |
 
 ## Run the Python version
